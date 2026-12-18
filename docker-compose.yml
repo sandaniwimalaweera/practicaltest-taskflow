@@ -1,0 +1,21 @@
+name: taskflow
+services:
+  app:
+    build: .
+    ports:
+      - "${HOST_BIND:-0.0.0.0}:${HOST_PORT:-3210}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - taskflow-data:/app/data
+    restart: unless-stopped
+    init: true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  taskflow-data:
