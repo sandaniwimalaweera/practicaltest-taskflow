@@ -24,7 +24,7 @@ export function DueDate({ date, status }: { date: string; status: Status }) {
 }
 
 export const Loading = ({ label = 'Loading…' }: { label?: string }) => (
-  <p role="status" className="p-10 text-center text-sm text-stone-500">{label}</p>
+  <p role="status" className="p-10 text-center text-sm text-slate-500">{label}</p>
 );
 
 export const ErrorState = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
@@ -37,7 +37,7 @@ export const ErrorState = ({ message, onRetry }: { message: string; onRetry: () 
 export const EmptyState = ({ title, text, action }: { title: string; text: string; action?: ReactNode }) => (
   <div className="p-10 text-center">
     <p className="font-medium">{title}</p>
-    <p className="mt-1 mb-4 text-sm text-stone-500">{text}</p>
+    <p className="mt-1 mb-4 text-sm text-slate-500">{text}</p>
     {action}
   </div>
 );
@@ -55,11 +55,11 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       ref={ref}
       aria-label={title}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
-      className="m-auto w-full max-w-lg rounded-lg bg-white p-6 text-stone-800 shadow-xl backdrop:bg-stone-900/50"
+      className="m-auto w-full max-w-lg rounded-lg bg-white p-6 text-slate-800 shadow-xl backdrop:bg-slate-900/50"
     >
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-lg font-semibold">{title}</h2>
-        <button type="button" aria-label="Close" className="rounded p-1 hover:bg-stone-100" onClick={onClose}><X size={18} /></button>
+        <button type="button" aria-label="Close" className="rounded p-1 hover:bg-slate-100" onClick={onClose}><X size={18} /></button>
       </div>
       {children}
     </dialog>

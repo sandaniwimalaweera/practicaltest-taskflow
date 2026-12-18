@@ -2,13 +2,13 @@ import type { Priority, Status, TaskInput } from './api';
 
 export const STATUS: Record<Status, { label: string; badge: string; bar: string }> = {
   completed: { label: 'Completed', badge: 'bg-green-100 text-green-800', bar: 'bg-green-600' },
-  in_progress: { label: 'In progress', badge: 'bg-blue-100 text-blue-800', bar: 'bg-blue-600' },
+  in_progress: { label: 'In Progress', badge: 'bg-blue-100 text-blue-800', bar: 'bg-blue-600' },
   pending: { label: 'Pending', badge: 'bg-amber-100 text-amber-900', bar: 'bg-amber-500' },
 };
 export const PRIORITY: Record<Priority, { label: string; badge: string }> = {
   high: { label: 'High', badge: 'bg-red-100 text-red-800' },
-  medium: { label: 'Medium', badge: 'bg-stone-200 text-stone-700' },
-  low: { label: 'Low', badge: 'bg-stone-100 text-stone-600' },
+  medium: { label: 'Medium', badge: 'bg-slate-200 text-slate-700' },
+  low: { label: 'Low', badge: 'bg-slate-100 text-slate-600' },
 };
 
 /** The user's local date. toISOString() would give the UTC date, which is wrong near midnight. */

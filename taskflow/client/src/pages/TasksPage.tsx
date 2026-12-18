@@ -61,6 +61,11 @@ export function TasksPage() {
     return () => clearTimeout(timer);
   }, [notice]);
 
+  // Dashboard "New task" button links here with ?new=1 to open the create form.
+  useEffect(() => {
+    if (params.get("new")) { setEditing(null); setFilter("new", ""); }
+  }, [params, setFilter]);
+
   function fail(err: unknown) {
     const gone = err instanceof ApiError && err.status === 404;
     setNotice({ text: gone ? 'That task was already deleted' : errorMessage(err), bad: true });
@@ -95,12 +100,15 @@ export function TasksPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">All tasks</h1>
+        <div>
+          <p className="text-slate-600">Create, update and track every task across the team.</p>
+          {tasks && <p className="text-sm text-slate-800">{tasks.length} task{tasks.length === 1 ? "" : "s"}</p>}
+        </div>
         {newButton}
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <input type="search" aria-label="Search by title" placeholder="Search by title" className="input sm:w-64" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input type="search" aria-label="Search by title" placeholder="Search by title..." className="input sm:w-64" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select aria-label="Filter by status" className="input w-auto" value={status} onChange={(e) => setFilter('status', e.target.value)}>
           <option value="">All statuses</option>
           {Object.entries(STATUS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
@@ -120,7 +128,7 @@ export function TasksPage() {
             : <EmptyState title="No tasks yet" text="Create the first task for your team." action={newButton} />)
           : (
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-stone-200 text-stone-600">
+              <thead className="border-b border-slate-200 text-slate-600">
                 <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-medium">
                   <th>Task</th><th>Status</th><th>Priority</th>
                   <th aria-sort={order === 'asc' ? 'ascending' : 'descending'}>
@@ -131,20 +139,20 @@ export function TasksPage() {
                   <th>Assigned to</th><th>Created</th><th><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
+              <tbody className="divide-y divide-slate-100">
                 {tasks.map((t) => (
-                  <tr key={t.id} className="hover:bg-stone-50 [&>td]:px-4 [&>td]:py-3">
+                  <tr key={t.id} className="hover:bg-slate-50 [&>td]:px-4 [&>td]:py-3">
                     <td className="max-w-xs min-w-48">
                       <p className="truncate font-medium" title={t.title}>{t.title}</p>
-                      {t.description && <p className="truncate text-xs text-stone-500" title={t.description}>{t.description}</p>}
+                      {t.description && <p className="truncate text-xs text-slate-500" title={t.description}>{t.description}</p>}
                     </td>
                     <td><StatusBadge status={t.status} /></td>
                     <td><PriorityBadge priority={t.priority} /></td>
                     <td><DueDate date={t.dueDate} status={t.status} /></td>
                     <td className="max-w-40 truncate" title={t.assignedTo}>{t.assignedTo}</td>
-                    <td className="whitespace-nowrap text-stone-500">{formatTimestamp(t.createdAt)}</td>
+                    <td className="whitespace-nowrap text-slate-500">{formatTimestamp(t.createdAt)}</td>
                     <td className="whitespace-nowrap">
-                      <button aria-label={`Edit ${t.title}`} className="rounded p-2 hover:bg-stone-200" onClick={() => openEdit(t.id)}><Pencil size={15} /></button>
+                      <button aria-label={`Edit ${t.title}`} className="rounded p-2 hover:bg-slate-200" onClick={() => openEdit(t.id)}><Pencil size={15} /></button>
                       <button aria-label={`Delete ${t.title}`} className="rounded p-2 text-red-700 hover:bg-red-100" onClick={() => setDeleting(t)}><Trash2 size={15} /></button>
                     </td>
                   </tr>
@@ -168,7 +176,7 @@ export function TasksPage() {
         </Modal>
       )}
       {notice && (
-        <p role="status" className={`fixed right-4 bottom-4 rounded-md px-4 py-3 text-sm text-white shadow-lg ${notice.bad ? 'bg-red-700' : 'bg-stone-800'}`}>{notice.text}</p>
+        <p role="status" className={`fixed right-4 bottom-4 rounded-md px-4 py-3 text-sm text-white shadow-lg ${notice.bad ? 'bg-red-700' : 'bg-slate-800'}`}>{notice.text}</p>
       )}
     </div>
   );
