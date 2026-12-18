@@ -24,6 +24,7 @@ Run the API tests with `npm test` in `server/`.
 ## What I built
 
 - Sign-in with signed tokens. Every other page and API route needs a valid token.
+- Settings: profile and API health. Search box in the sidebar, with the `/` shortcut.
 - Dashboard: totals, status distribution, recent tasks, upcoming deadlines. All calculated with SQL.
 - Tasks: create, edit, delete with confirmation, search, status and priority filters, due-date sort, empty states.
 - REST API with validation, correct status codes and one response format.
@@ -44,13 +45,24 @@ Run the API tests with `npm test` in `server/`.
 | Filters kept in the URL | Refresh, back and shared links work | – |
 | Browser sends its own date to the dashboard | "Overdue" matches the user's day, not the server's | – |
 | Native `<dialog>` for modals | Focus handling and Escape come for free | – |
+| Own UI design (light sidebar, teal theme) | Rebuild the features, not copy the original look | Looks different from the live system |
 
-**Left out on purpose:** the Settings page, the top-bar search and the `/` shortcut. The test brief doesn't list them,
-so I spent the time on the core features. The reset endpoint exists in the API but has no button.
+**Left out on purpose:** the "Reset demo data" button. The endpoint exists in the API, but the brief says not to use
+reset, so there is no button for it. Settings shows the profile and the API health instead.
+
+## How I worked
+
+1. Read `SYSTEM_OVERVIEW.md` for the API contract, data model and validation rules, and used the live app and its
+   network requests in the browser developer tools to confirm the behaviour.
+2. Built the API first (every screen depends on it), then the UI, then Docker and this README.
+3. Used Claude as an AI assistant. My first attempt guessed parts of the API wrong (field names, error format,
+   required fields), so I rewrote it to match the document. I compared it with a second AI-generated version and kept
+   the one with automated tests and the same stack as the original. That first attempt is still in the git history.
+4. Gave the UI my own design: same features, different look.
 
 ## Next steps
 
-1. Settings page, and browser tests for the main flows.
+1. Browser tests (Playwright) for the main flows, and running tests in CI.
 2. Pagination for large lists.
 3. Rate limiting on login, and `HttpOnly` cookies instead of `localStorage`.
 4. Real user accounts with hashed passwords.
