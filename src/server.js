@@ -1,152 +1,123 @@
 const express = require('express');
 const path = require('path');
-const db = require('./db');
-const { verifyPassword, newToken, requireAuth } = require('./auth');
-const { validateTask, STATUSES, PRIORITIES } = require('./validation');
+const fs = require('fs');
+const config = require('./config');
+const { db } = require('./db');
+const { seedIfNeeded, resetDemoData } = require('./seed');
+const { createToken, safeEqual, requireAuth, demoUser } = require('./auth');
+const { ApiError, sendSuccess } = require('./errors');
+const v = require('./validation');
+const tasks = require('./taskRepository');
+
+seedIfNeeded();
 
 const app = express();
-app.use(express.json());
+app.disable('x-powered-by');
 
-// Consistent JSON envelope: { success, data } or { success: false, error: { message, details? } }
-const ok = (res, data, status = 200) => res.status(status).json({ success: true, data });
-const fail = (res, status, message, details) =>
-  res.status(status).json({ success: false, error: details ? { message, details } : { message } });
+// Security headers + request log
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
+  const start = Date.now();
+  res.on('finish', () => {
+    if (req.path.startsWith('/api')) console.log(`${req.method} ${req.originalUrl} ${res.statusCode} ${Date.now() - start}ms`);
+  });
+  next();
+});
+app.use(express.json({ limit: '100kb' }));
 
-app.get('/api/health', (req, res) => ok(res, { status: 'ok' }));
+const api = express.Router();
+
+api.get('/health', (req, res) => {
+  db.prepare('SELECT 1').get();
+  sendSuccess(res, { status: 'ok', time: new Date().toISOString() });
+});
 
 // ---------- Auth ----------
-app.post('/api/auth/login', (req, res) => {
+api.post('/auth/login', (req, res) => {
   const { email, password } = req.body || {};
-  const details = {};
-  if (!email || typeof email !== 'string') details.email = 'Email is required';
-  if (!password || typeof password !== 'string') details.password = 'Password is required';
-  if (Object.keys(details).length) return fail(res, 400, 'Validation failed', details);
+  const details = [];
+  if (typeof email !== 'string' || !email.trim()) details.push({ field: 'email', message: 'Email is required' });
+  if (typeof password !== 'string' || !password) details.push({ field: 'password', message: 'Password is required' });
+  if (details.length) throw new ApiError(400, 'VALIDATION_ERROR', 'Some fields are invalid', details);
 
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email.trim().toLowerCase());
-  if (!user || !verifyPassword(password, user.password_hash)) return fail(res, 401, 'Invalid email or password');
+  const emailOk = safeEqual(email.trim().toLowerCase(), config.demoEmail.toLowerCase());
+  const passOk = safeEqual(password, config.demoPassword);
+  if (!(emailOk && passOk)) throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
 
-  const token = newToken();
-  db.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 day'))")
-    .run(token, user.id);
-  ok(res, { token, user: { id: user.id, email: user.email, name: user.name } });
+  const { token, expiresAt } = createToken(config.demoEmail);
+  sendSuccess(res, { token, expiresAt, user: demoUser() });
 });
 
-app.get('/api/auth/me', requireAuth, (req, res) => ok(res, { user: req.user }));
-
-app.post('/api/auth/logout', requireAuth, (req, res) => {
-  db.prepare('DELETE FROM sessions WHERE token = ?').run(req.token);
-  ok(res, { message: 'Logged out' });
-});
+api.get('/auth/me', requireAuth, (req, res) => sendSuccess(res, { user: req.user }));
 
 // ---------- Tasks ----------
-app.get('/api/tasks', requireAuth, (req, res) => {
-  const { search, status, priority, sort, order } = req.query;
-  if (status && !STATUSES.includes(status)) return fail(res, 400, 'Invalid status filter');
-  if (priority && !PRIORITIES.includes(priority)) return fail(res, 400, 'Invalid priority filter');
-
-  const where = [];
-  const params = [];
-  if (search) { where.push('title LIKE ?'); params.push(`%${search}%`); }
-  if (status) { where.push('status = ?'); params.push(status); }
-  if (priority) { where.push('priority = ?'); params.push(priority); }
-
-  // Whitelisted sort columns only (never interpolate user input directly).
-  const sortCols = { due_date: 'due_date', created_at: 'created_at', title: 'title', priority: 'priority' };
-  const col = sortCols[sort] || 'created_at';
-  const dir = (order || (sort ? 'asc' : 'desc')).toLowerCase() === 'desc' ? 'DESC' : 'ASC';
-  // Tasks without a due date go last when sorting by due date.
-  const orderBy = col === 'due_date' ? `due_date IS NULL, due_date ${dir}` : `${col} ${dir}`;
-
-  const sql = `SELECT * FROM tasks ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${orderBy}, id DESC`;
-  ok(res, db.prepare(sql).all(...params));
+api.get('/tasks', requireAuth, (req, res) => {
+  const q = v.validateTaskQuery(req.query);
+  const data = tasks.findAll(q);
+  sendSuccess(res, data, { meta: { count: data.length, filters: q } });
 });
 
-const parseId = (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id <= 0) { fail(res, 400, 'Invalid task id'); return null; }
-  return id;
-};
-
-app.get('/api/tasks/:id', requireAuth, (req, res) => {
-  const id = parseId(req, res); if (id === null) return;
-  const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
-  if (!task) return fail(res, 404, 'Task not found');
-  ok(res, task);
+api.get('/tasks/:id', requireAuth, (req, res) => {
+  const task = tasks.findById(v.validateId(req.params.id));
+  if (!task) throw new ApiError(404, 'NOT_FOUND', 'Task not found');
+  sendSuccess(res, task);
 });
 
-app.post('/api/tasks', requireAuth, (req, res) => {
-  const { errors, data } = validateTask(req.body);
-  if (Object.keys(errors).length) return fail(res, 400, 'Validation failed', errors);
-  const t = {
-    title: data.title,
-    description: data.description ?? '',
-    status: data.status ?? 'pending',
-    priority: data.priority ?? 'medium',
-    due_date: data.due_date ?? null,
-    assigned_to: data.assigned_to ?? '',
-  };
-  const r = db.prepare(
-    'INSERT INTO tasks (title, description, status, priority, due_date, assigned_to) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run(t.title, t.description, t.status, t.priority, t.due_date, t.assigned_to);
-  ok(res, db.prepare('SELECT * FROM tasks WHERE id = ?').get(r.lastInsertRowid), 201);
+api.post('/tasks', requireAuth, (req, res) => {
+  const task = tasks.create(v.validateTaskBody(req.body, { isCreate: true }));
+  res.location(`/api/tasks/${task.id}`);
+  sendSuccess(res, task, { status: 201 });
 });
 
-const updateTask = (req, res) => {
-  const id = parseId(req, res); if (id === null) return;
-  if (!db.prepare('SELECT id FROM tasks WHERE id = ?').get(id)) return fail(res, 404, 'Task not found');
-  const { errors, data } = validateTask(req.body, { partial: true });
-  if (Object.keys(errors).length) return fail(res, 400, 'Validation failed', errors);
-  const fields = Object.keys(data);
-  if (fields.length) {
-    const set = fields.map((f) => `${f} = ?`).join(', ');
-    db.prepare(`UPDATE tasks SET ${set}, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`)
-      .run(...fields.map((f) => data[f]), id);
-  }
-  ok(res, db.prepare('SELECT * FROM tasks WHERE id = ?').get(id));
-};
-app.put('/api/tasks/:id', requireAuth, updateTask);
-app.patch('/api/tasks/:id', requireAuth, updateTask);
+api.put('/tasks/:id', requireAuth, (req, res) => {
+  const id = v.validateId(req.params.id);
+  const body = v.validateTaskBody(req.body, { isCreate: false });
+  const task = tasks.update(id, body);
+  if (!task) throw new ApiError(404, 'NOT_FOUND', 'Task not found');
+  sendSuccess(res, task);
+});
 
-app.delete('/api/tasks/:id', requireAuth, (req, res) => {
-  const id = parseId(req, res); if (id === null) return;
-  const r = db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
-  if (r.changes === 0) return fail(res, 404, 'Task not found');
-  ok(res, { id, message: 'Task deleted' });
+api.delete('/tasks/:id', requireAuth, (req, res) => {
+  const id = v.validateId(req.params.id);
+  if (!tasks.remove(id)) throw new ApiError(404, 'NOT_FOUND', 'Task not found');
+  sendSuccess(res, { id });
 });
 
 // ---------- Dashboard ----------
-app.get('/api/dashboard/stats', requireAuth, (req, res) => {
-  const counts = db.prepare('SELECT status, COUNT(*) AS c FROM tasks GROUP BY status').all();
-  const by = Object.fromEntries(STATUSES.map((s) => [s, 0]));
-  for (const r of counts) by[r.status] = r.c;
-  const total = by.pending + by.in_progress + by.completed;
-  const today = new Date().toISOString().slice(0, 10);
-  ok(res, {
-    total,
-    completed: by.completed,
-    in_progress: by.in_progress,
-    pending: by.pending,
-    status_distribution: STATUSES.map((s) => ({
-      status: s, count: by[s], percentage: total ? Math.round((by[s] / total) * 100) : 0,
-    })),
-    recent_tasks: db.prepare('SELECT * FROM tasks ORDER BY created_at DESC, id DESC LIMIT 5').all(),
-    upcoming_deadlines: db.prepare(
-      "SELECT * FROM tasks WHERE due_date IS NOT NULL AND due_date >= ? AND status != 'completed' ORDER BY due_date ASC LIMIT 5"
-    ).all(today),
-  });
+api.get('/dashboard/stats', requireAuth, (req, res) => {
+  sendSuccess(res, tasks.stats(v.validateStatsQuery(req.query)));
 });
 
-// Unknown API routes -> JSON 404; bad JSON -> 400.
-app.use('/api', (req, res) => fail(res, 404, 'Endpoint not found'));
+// ---------- System ----------
+api.post('/system/reset-demo-data', requireAuth, (req, res) => {
+  if (!config.allowDataReset) throw new ApiError(403, 'FORBIDDEN', 'Demo data reset is disabled');
+  resetDemoData();
+  sendSuccess(res, { message: 'Demo data reset' });
+});
+
+api.use((req, res, next) => next(new ApiError(404, 'NOT_FOUND', 'Endpoint not found')));
+app.use('/api', api);
+
+// ---------- Frontend (static + SPA fallback) ----------
+const clientDir = path.join(__dirname, '..', 'public');
+app.use(express.static(clientDir));
+app.get(/^(?!\/api).*/, (req, res) => res.sendFile(path.join(clientDir, 'index.html')));
+
+// ---------- Errors: one place that formats them ----------
+// eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-  if (err.type === 'entity.parse.failed') return fail(res, 400, 'Invalid JSON body');
-  console.error(err);
-  fail(res, 500, 'Internal server error');
+  if (err.type === 'entity.parse.failed') err = new ApiError(400, 'INVALID_JSON', 'Request body is not valid JSON');
+  if (err.type === 'entity.too.large') err = new ApiError(413, 'PAYLOAD_TOO_LARGE', 'Request body is larger than 100 KB');
+  if (!(err instanceof ApiError)) {
+    console.error(err);
+    err = new ApiError(500, 'INTERNAL_ERROR', 'Something went wrong');
+  }
+  const error = { code: err.code, message: err.message };
+  if (err.details) error.details = err.details;
+  res.status(err.status).json({ success: false, error });
 });
 
-// ---------- Frontend ----------
-app.use(express.static(path.join(__dirname, '..', 'public')));
-app.get('*', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
-
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`TaskFlow running on http://localhost:${PORT}`));
+const server = app.listen(config.port, () => console.log(`TaskFlow running on http://localhost:${config.port}`));
+const shutdown = () => server.close(() => { db.close(); process.exit(0); });
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
