@@ -5,10 +5,10 @@
   button { @apply cursor-pointer disabled:cursor-not-allowed disabled:opacity-60; }
 }
 @layer components {
-  .card { @apply rounded-lg border border-slate-200 bg-white; }
-  .input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-700 focus:ring-2 focus:ring-indigo-700/20; }
-  .btn-primary, .btn-plain, .btn-danger { @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700; }
-  .btn-primary { @apply bg-indigo-700 text-white hover:bg-indigo-800; }
+  .card { @apply rounded-2xl border border-slate-200 bg-white; }
+  .input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20; }
+  .btn-primary, .btn-plain, .btn-danger { @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700; }
+  .btn-primary { @apply rounded-full bg-teal-600 text-white hover:bg-teal-800; }
   .btn-plain { @apply border border-slate-300 bg-white hover:bg-slate-100; }
   .btn-danger { @apply bg-red-700 text-white hover:bg-red-800; }
 }

@@ -95,20 +95,20 @@ export function TasksPage() {
     }
   }
 
-  const newButton = <button className="btn-primary" onClick={() => setEditing(null)}><Plus size={16} aria-hidden /> New task</button>;
+  const newButton = <button className="btn-primary" onClick={() => setEditing(null)}><Plus size={16} aria-hidden /> Add task</button>;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-slate-600">Create, update and track every task across the team.</p>
-          {tasks && <p className="text-sm text-slate-800">{tasks.length} task{tasks.length === 1 ? "" : "s"}</p>}
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Tasks</h1>
+          {tasks && <p className="text-sm text-slate-500">{tasks.length} {tasks.length === 1 ? "task" : "tasks"} shown</p>}
         </div>
         {newButton}
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <input type="search" aria-label="Search by title" placeholder="Search by title..." className="input sm:w-64" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input type="search" aria-label="Search by title" placeholder="Filter by title" className="input sm:w-64" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select aria-label="Filter by status" className="input w-auto" value={status} onChange={(e) => setFilter('status', e.target.value)}>
           <option value="">All statuses</option>
           {Object.entries(STATUS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}

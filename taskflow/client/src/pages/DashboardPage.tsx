@@ -1,25 +1,11 @@
-import { CheckCircle2, CircleDashed, ClipboardList, Clock, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { DueDate, EmptyState, ErrorState, Loading, PriorityBadge, StatusBadge } from '../components/ui';
 import { api, errorMessage, type Stats } from '../lib/api';
-import { useAuth } from '../lib/auth';
-import { formatDay, STATUS, today } from '../lib/format';
-
-const greeting = () => {
-  const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-};
-
-// "Added yesterday", "Added 3 days ago" — whole calendar days in the user's time zone.
-function addedAgo(iso: string) {
-  const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const days = Math.round((start(new Date()) - start(new Date(iso))) / 86400000);
-  return days <= 0 ? 'Added today' : days === 1 ? 'Added yesterday' : `Added ${days} days ago`;
-}
+import { formatTimestamp, STATUS, today } from '../lib/format';
 
 export function DashboardPage() {
-  const { user } = useAuth();
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState('');
 
@@ -39,128 +25,98 @@ export function DashboardPage() {
   if (!stats) return <Loading />;
 
   const { totals } = stats;
-  const pct = (n: number) => (totals.total ? Math.round((n / totals.total) * 100) : 0);
   const cards = [
-    { label: 'Total Tasks', value: totals.total, to: '/tasks', icon: ClipboardList, tone: 'bg-indigo-50 text-indigo-600',
-      note: totals.overdue ? <span className="text-red-600">{totals.overdue} overdue</span> : 'Nothing overdue' },
-    { label: 'Completed', value: totals.completed, to: '/tasks?status=completed', icon: CheckCircle2, tone: 'bg-green-50 text-green-600',
-      note: `${stats.completionRate}% completion rate` },
-    { label: 'In Progress', value: totals.inProgress, to: '/tasks?status=in_progress', icon: Clock, tone: 'bg-blue-50 text-blue-600',
-      note: `${pct(totals.inProgress)}% of all tasks` },
-    { label: 'Pending', value: totals.pending, to: '/tasks?status=pending', icon: CircleDashed, tone: 'bg-amber-50 text-amber-500',
-      note: `${pct(totals.pending)}% of all tasks` },
+    { label: 'All tasks', value: totals.total, to: '/tasks', accent: 'border-t-slate-700',
+      note: totals.overdue ? <span className="font-medium text-red-600">{totals.overdue} past due</span> : 'None past due' },
+    { label: 'Done', value: totals.completed, to: '/tasks?status=completed', accent: 'border-t-green-600', note: `${stats.completionRate}% finished` },
+    { label: 'In progress', value: totals.inProgress, to: '/tasks?status=in_progress', accent: 'border-t-blue-600', note: 'Being worked on' },
+    { label: 'Not started', value: totals.pending, to: '/tasks?status=pending', accent: 'border-t-amber-500', note: 'Waiting to begin' },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900">{greeting()}, {user?.name.split(' ')[0]}</h2>
-          <p className="text-slate-600">Here's an overview of your team's tasks today.</p>
+          <p className="text-sm font-medium text-teal-700">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Overview</h1>
         </div>
-        <Link to="/tasks?new=1" className="btn-primary"><Plus size={16} aria-hidden /> New task</Link>
+        <Link to="/tasks?new=1" className="btn-primary rounded-full"><Plus size={16} aria-hidden /> Add task</Link>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {cards.map(({ label, value, to, icon: Icon, tone, note }) => (
-          <Link key={label} to={to} className="card p-5 hover:border-indigo-300 hover:shadow-sm">
-            <div className="flex items-start justify-between">
-              <p className="text-sm text-slate-600">{label}</p>
-              <span className={`grid size-10 place-items-center rounded-lg ${tone}`}><Icon size={20} aria-hidden /></span>
-            </div>
-            <p className="text-3xl font-semibold text-slate-900 tabular-nums">{value}</p>
-            <p className="mt-3 text-xs text-slate-500">{note}</p>
+        {cards.map((c) => (
+          <Link key={c.label} to={c.to} className={`card border-t-4 p-5 transition hover:-translate-y-0.5 hover:shadow-md ${c.accent}`}>
+            <p className="text-4xl font-bold text-slate-900 tabular-nums">{c.value}</p>
+            <p className="mt-1 font-medium text-slate-700">{c.label}</p>
+            <p className="mt-2 text-xs text-slate-500">{c.note}</p>
           </Link>
         ))}
       </div>
 
-      <section className="card overflow-hidden">
-        <div className="flex items-start justify-between p-5">
-          <div>
-            <h3 className="font-semibold text-slate-900">Recent tasks</h3>
-            <p className="text-xs text-slate-500">The latest tasks added by your team</p>
-          </div>
-          <Link to="/tasks" className="text-sm text-indigo-600 hover:underline">View all tasks</Link>
-        </div>
-        {stats.recentTasks.length === 0
-          ? <EmptyState title="No tasks yet" text="Create your first task to see it here." action={<Link className="btn-primary" to="/tasks?new=1">New task</Link>} />
-          : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-y border-slate-200 bg-slate-50 text-left text-xs tracking-wide text-slate-500 uppercase">
-                  <tr><th className="px-5 py-3">Task</th><th className="px-5 py-3">Assigned to</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Priority</th><th className="px-5 py-3">Due date</th></tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {stats.recentTasks.map((t) => (
-                    <tr key={t.id}>
-                      <td className="px-5 py-3"><p className="font-medium text-slate-900">{t.title}</p><p className="text-xs text-slate-500">{addedAgo(t.createdAt)}</p></td>
-                      <td className="px-5 py-3">{t.assignedTo}</td>
-                      <td className="px-5 py-3"><StatusBadge status={t.status} /></td>
-                      <td className="px-5 py-3"><PriorityBadge priority={t.priority} /></td>
-                      <td className="px-5 py-3"><DueDate date={t.dueDate} status={t.status} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <section className="card p-6">
+          <h2 className="mb-1 font-semibold text-slate-900">Progress</h2>
+          <p className="mb-6 text-sm text-slate-500">{stats.completionRate}% of the work is done</p>
+          {/* Donut-style ring built with a conic gradient: one slice per status. */}
+          <div className="mx-auto mb-6 grid size-40 place-items-center rounded-full"
+            style={{ background: totals.total ? `conic-gradient(#16a34a 0 ${stats.statusDistribution[0].percentage}%, #2563eb 0 ${stats.statusDistribution[0].percentage + stats.statusDistribution[1].percentage}%, #f59e0b 0 100%)` : '#e2e8f0' }}>
+            <div className="grid size-28 place-items-center rounded-full bg-white text-center">
+              <span><span className="block text-3xl font-bold">{totals.total}</span><span className="text-xs text-slate-500">tasks</span></span>
             </div>
-          )}
-      </section>
-
-      <div className="grid gap-6 lg:grid-cols-5">
-        <section className="card p-5 lg:col-span-2">
-          <h3 className="font-semibold text-slate-900">Task status distribution</h3>
-          <p className="mb-5 text-xs text-slate-500">Share of all {totals.total} tasks</p>
-          <div className="mb-5 flex h-2 gap-1 overflow-hidden rounded">
-            {stats.statusDistribution.map((s) => s.count > 0 && (
-              <div key={s.status} className={STATUS[s.status].bar} style={{ width: `${s.percentage}%` }} />
-            ))}
           </div>
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {stats.statusDistribution.map((s) => (
               <li key={s.status} className="flex items-center justify-between text-sm">
-                <span className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${STATUS[s.status].bar}`} />{STATUS[s.status].label}</span>
-                <span className="text-slate-500 tabular-nums">{s.count} · {s.percentage}%</span>
+                <span className="flex items-center gap-2"><span className={`size-3 rounded ${STATUS[s.status].bar}`} />{STATUS[s.status].label}</span>
+                <span className="text-slate-500 tabular-nums">{s.count} ({s.percentage}%)</span>
               </li>
             ))}
           </ul>
         </section>
 
-        <section className="card p-5 lg:col-span-3">
-          <div className="mb-3 flex items-start justify-between">
-            <div>
-              <h3 className="font-semibold text-slate-900">Upcoming deadlines</h3>
-              <p className="text-xs text-slate-500">Open tasks due in the next 7 days, including overdue ones</p>
-            </div>
-            <Link to="/tasks" className="text-sm text-indigo-600 hover:underline">View all</Link>
-          </div>
+        <section className="card p-6 lg:col-span-2">
+          <h2 className="mb-1 font-semibold text-slate-900">Due this week</h2>
+          <p className="mb-4 text-sm text-slate-500">Open work due in the next 7 days, plus anything late</p>
           {stats.upcomingDeadlines.length === 0
-            ? <EmptyState title="Nothing due soon" text="No open tasks are due in the next 7 days." />
+            ? <EmptyState title="All clear" text="Nothing open is due in the next 7 days." />
             : (
-              <ul className="divide-y divide-slate-100">
-                {stats.upcomingDeadlines.map((t) => {
-                  const [, , d] = t.dueDate.split('-');
-                  const mon = formatDay(t.dueDate).split(' ')[1]?.toUpperCase();
-                  return (
-                    <li key={t.id} className="flex items-center gap-4 py-3 text-sm">
-                      <span className="grid w-11 shrink-0 place-items-center rounded-lg bg-slate-50 py-1 leading-tight">
-                        <span className="text-[10px] font-semibold text-slate-500">{mon}</span>
-                        <span className="text-base font-semibold text-slate-900">{Number(d)}</span>
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium text-slate-900">{t.title}</p>
-                        <p className="flex items-center gap-2 text-xs text-slate-500">{t.assignedTo} <PriorityBadge priority={t.priority} /></p>
-                      </div>
-                      <div className="flex flex-col items-end gap-1">
-                        <DueDate date={t.dueDate} status={t.status} />
-                        <StatusBadge status={t.status} />
-                      </div>
-                    </li>
-                  );
-                })}
+              <ul className="space-y-2">
+                {stats.upcomingDeadlines.map((t) => (
+                  <li key={t.id} className="flex items-center justify-between gap-4 rounded-xl bg-slate-50 px-4 py-3 text-sm">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-slate-900">{t.title}</p>
+                      <p className="text-xs text-slate-500">{t.assignedTo}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <PriorityBadge priority={t.priority} />
+                      <DueDate date={t.dueDate} status={t.status} />
+                    </div>
+                  </li>
+                ))}
               </ul>
             )}
         </section>
       </div>
+
+      <section className="card p-6">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-semibold text-slate-900">Latest additions</h2>
+          <Link to="/tasks" className="text-sm font-medium text-teal-700 hover:underline">See every task →</Link>
+        </div>
+        {stats.recentTasks.length === 0
+          ? <EmptyState title="No tasks yet" text="Add your first task to see it here." action={<Link className="btn-primary" to="/tasks?new=1">Add task</Link>} />
+          : (
+            <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {stats.recentTasks.map((t) => (
+                <li key={t.id} className="rounded-xl border border-slate-200 p-4 text-sm">
+                  <div className="mb-2 flex items-center justify-between gap-2"><StatusBadge status={t.status} /><PriorityBadge priority={t.priority} /></div>
+                  <p className="font-medium text-slate-900">{t.title}</p>
+                  <p className="mt-1 text-xs text-slate-500">{t.assignedTo} · added {formatTimestamp(t.createdAt)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+      </section>
     </div>
   );
 }

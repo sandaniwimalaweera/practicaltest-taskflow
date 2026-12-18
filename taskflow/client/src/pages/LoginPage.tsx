@@ -30,7 +30,7 @@ export function LoginPage() {
     <main className="grid min-h-screen place-items-center p-4">
       <form onSubmit={submit} noValidate className="card w-full max-w-sm space-y-4 p-8">
         <div>
-          <h1 className="text-2xl font-semibold text-indigo-900">TaskFlow</h1>
+          <h1 className="text-2xl font-semibold text-teal-900">TaskFlow</h1>
           <p className="mt-1 text-sm text-slate-500">Sign in to manage your team's tasks.</p>
         </div>
         {expired && !error && <p role="status" className="rounded bg-amber-50 p-3 text-sm text-amber-900">Your session has expired. Please sign in again.</p>}

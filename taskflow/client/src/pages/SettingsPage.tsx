@@ -13,12 +13,14 @@ export function SettingsPage() {
   }, []);
 
   return (
+    <div className="space-y-6">
+    <h1 className="text-3xl font-bold tracking-tight text-slate-900">Settings</h1>
     <div className="grid gap-6 md:grid-cols-2">
       <section className="card p-5">
         <h3 className="mb-3 font-semibold text-slate-900">Profile</h3>
         <p className="font-medium">{user?.name}</p>
         <p className="text-sm text-slate-500">{user?.email}</p>
-        <p className="mt-2 text-xs text-slate-500">Administrator</p>
+        
       </section>
       <section className="card p-5">
         <h3 className="mb-3 font-semibold text-slate-900">API status</h3>
@@ -26,6 +28,7 @@ export function SettingsPage() {
         {health === 'ok' && <p className="text-sm text-green-700">● Healthy: the API and database are responding</p>}
         {health === 'down' && <p className="text-sm text-red-700">● Unreachable</p>}
       </section>
+    </div>
     </div>
   );
 }
