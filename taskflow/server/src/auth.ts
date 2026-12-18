@@ -1,10 +1,11 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from 'express';
+import jwt from 'jsonwebtoken';
 import { ApiError } from './errors.ts';
 
-// Token = base64url(payload) + "." + base64url(HMAC signature of the payload).
+// Tokens are standard JWTs (header.payload.signature), signed with HMAC-SHA256 (HS256).
 // Anyone can read the payload, but nobody can change it without the secret.
-const sign = (body: string, secret: string) => createHmac('sha256', secret).update(body).digest('base64url');
+const ALGORITHM = 'HS256';
 
 /** Constant-time compare: the time taken doesn't reveal how much of the value was right. */
 export function safeEqual(a: string, b: string): boolean {
@@ -13,17 +14,16 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 export function createToken(email: string, secret: string, ttlHours: number) {
-  const exp = Date.now() + ttlHours * 3_600_000;
-  const body = Buffer.from(JSON.stringify({ sub: email, exp })).toString('base64url');
-  return { token: `${body}.${sign(body, secret)}`, expiresAt: new Date(exp).toISOString() };
+  const token = jwt.sign({}, secret, { algorithm: ALGORITHM, subject: email, expiresIn: ttlHours * 3600 });
+  const { exp } = jwt.decode(token) as { exp: number };
+  return { token, expiresAt: new Date(exp * 1000).toISOString() };
 }
 
 export function verifyToken(token: string, secret: string): boolean {
-  const [body, signature, extra] = token.split('.');
-  if (!body || !signature || extra !== undefined) return false;
-  if (!safeEqual(signature, sign(body, secret))) return false;
   try {
-    return JSON.parse(Buffer.from(body, 'base64url').toString()).exp > Date.now();
+    // Only accept HS256: blocks the "alg: none" and algorithm-switching attacks. Expiry is checked too.
+    jwt.verify(token, secret, { algorithms: [ALGORITHM] });
+    return true;
   } catch {
     return false;
   }

@@ -23,7 +23,7 @@ Run the API tests with `npm test` in `server/`.
 
 ## What I built
 
-- Sign-in with signed tokens. Every other page and API route needs a valid token.
+- Sign-in with JWTs (HS256, via `jsonwebtoken`). Every other page and API route needs a valid token.
 - Settings: profile and API health. Search box in the sidebar, with the `/` shortcut.
 - Dashboard: totals, status distribution, recent tasks, upcoming deadlines. All calculated with SQL.
 - Tasks: create, edit, delete with confirmation, search, status and priority filters, due-date sort, empty states.
@@ -45,6 +45,7 @@ Run the API tests with `npm test` in `server/`.
 | Filters kept in the URL | Refresh, back and shared links work | – |
 | Browser sends its own date to the dashboard | "Overdue" matches the user's day, not the server's | – |
 | Native `<dialog>` for modals | Focus handling and Escape come for free | – |
+| JWT (`jsonwebtoken`, HS256 only) | A standard, widely understood token format; verify accepts only HS256, which blocks the "alg: none" attack | One more dependency |
 | Own UI design (light sidebar, teal theme) | Rebuild the features, not copy the original look | Looks different from the live system |
 
 **Left out on purpose:** the "Reset demo data" button. The endpoint exists in the API, but the brief says not to use

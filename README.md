@@ -17,7 +17,7 @@ Open http://localhost:3210 and sign in with `admin@taskflow.com` / `Admin123!`.
 ## Stack
 
 React 19 + TypeScript + Vite + Tailwind CSS · Node.js 24 + Express 5 + Zod · SQLite (built-in `node:sqlite`) ·
-Docker Compose · API tests with Node's built-in test runner (`cd taskflow/server && npm test`).
+JWT auth (`jsonwebtoken`) · Docker Compose · API tests with Node's built-in test runner (`cd taskflow/server && npm test`).
 
 ## Repository layout
 
