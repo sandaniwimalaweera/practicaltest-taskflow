@@ -1,0 +1,20 @@
+name: taskflow-rebuild
+services:
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-3210}:3000"
+    environment:
+      AUTH_SECRET: ${AUTH_SECRET:-}
+      TOKEN_TTL_HOURS: ${TOKEN_TTL_HOURS:-12}
+      DEMO_EMAIL: ${DEMO_EMAIL:-admin@taskflow.com}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-Admin123!}
+      DEMO_NAME: ${DEMO_NAME:-Alex Morgan}
+      ALLOW_DATA_RESET: ${ALLOW_DATA_RESET:-true}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - data:/app/data
+volumes:
+  data:
